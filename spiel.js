@@ -186,14 +186,19 @@ const Art = {
 // Ein Haus mit vier Wänden, jede bringt eine Regel bei.
 const WALLS = ['o.../....', '#..o/.#../....', '.#../o##./.#.#/...#', '.#.#/#..o/...#/#..#/..##'];
 
+// Für das Schaufenster-Handy: Hier spielt Klecks von allein, und das Haus dreht sich nach jeder Wand.
+const SHOW = ['...#/...#/#.../##o./#...', '#..#/...#/...#/#.o#/#..#', '.o##/...#/..../...#', '#..#/#o.#/#.../#.../#..#'];
+
 class Game {
-  constructor(root) {
+  constructor(root, show) {
+    this.show = show; this.walls = show ? SHOW : WALLS;
     this.root = root; this.text = JSON.parse(root.dataset.text); this.canvas = root.querySelector('canvas'); this.c = this.canvas.getContext('2d');
     this.calm = matchMedia('(prefers-reduced-motion: reduce)');
     this.steer = new Steering(); this.anims = []; this.bits = []; this.calls = []; this.round = 0; this.clock = 0; this.run = 0; this.shake = 0;
     this.hint = root.querySelector('.hint'); this.tiles = [...root.querySelectorAll('.tiles i')];
     new ResizeObserver(() => this.resize()).observe(this.canvas);
     new IntersectionObserver(e => { this.seen = e.at(-1).isIntersecting; this.wake(); }).observe(this.canvas);
+    if (show) { this.look = LOOKS[3]; this.load(0, 'again'); return; }
     const cv = this.canvas;
     cv.addEventListener('pointerdown', e => { if (!e.isPrimary) return; root.classList.add('touched'); cv.focus({ preventScroll: true }); cv.setPointerCapture(e.pointerId); this.steer.lift(); this.steerTo(e); });
     cv.addEventListener('pointermove', e => { if (e.isPrimary && cv.hasPointerCapture(e.pointerId)) this.steerTo(e); });
@@ -203,7 +208,7 @@ class Game {
     root.querySelector('.retry').addEventListener('click', () => { this.load(this.at, 'again'); cv.focus({ preventScroll: true }); });
     root.querySelector('.replay').addEventListener('click', () => { this.round++; this.look = LOOKS[this.round % LOOKS.length]; this.load(0, 'fresh'); cv.focus({ preventScroll: true }); });
     // Auf dem Handy gehört senkrechtes Wischen der Seite, bis das Spiel läuft. Sonst käme man nicht vorbei.
-    for (const b of document.querySelectorAll('.go, .play')) b.addEventListener('click', e => { root.classList.add('on'); root.classList.toggle('touched', e.detail > 0); cv.focus({ preventScroll: true }); });
+    for (const b of root.querySelectorAll('.go')) b.addEventListener('click', e => { root.classList.add('on'); root.classList.toggle('touched', e.detail > 0); cv.focus({ preventScroll: true }); });
     this.look = LOOKS[0]; this.load(0, 'fresh');
   }
   steerTo(e) { const d = this.steer.move({ x: e.clientX, y: e.clientY }, e.timeStamp / 1000); if (d >= 0) this.swipe(d); }
@@ -211,7 +216,7 @@ class Game {
   load(at, entry) {
     this.run++; this.anims = []; this.at = at; this.moves = 0; this.queue = -1; this.speed = 1; this.ghost = null; this.fell = 0; this.done = false; this.root.dataset.state = 'play';
     const old = this.floors;
-    this.s = parseLevel(WALLS[at]); this.floors = this.s.rows.length;
+    this.s = parseLevel(this.walls[at]); this.floors = this.s.rows.length;
     this.vis = new Map(this.s.rows.map((r, j) => [r, { id: j, f: this.floors - 1 - j, w: r.w, p: [], sy: 1 }]));
     for (const [r, v] of this.vis) for (let i = 0; i < this.s.W; i++) if (r.p >> i & 1) v.p[i] = -9;
     this.hero = { x: this.s.x, f: this.floors - 1 - this.s.y, sx: 1, sy: 1, size: 1, look: [0, 0] };
@@ -221,7 +226,7 @@ class Game {
   async enter(entry, old, run) {
     this.busy = true; this.steer.fresh(); this.hero.size = 0;
     if (entry === 'turn') {
-      await this.tween(0.8, q => { this.ghost = { q: q * q * (3 - 2 * q), old }; });
+      await this.tween(this.show ? 1.9 : 0.8, q => { this.ghost = { q: q * q * (3 - 2 * q), old }; });
       this.ghost = null; this.shake = 5;
     } else if (!this.calm.matches) {
       const rows = [...this.vis.values()].reverse(); this.lift = 12;
@@ -233,10 +238,15 @@ class Game {
     this.busy = false; this.idle = this.clock; this.next();
   }
   say() {
+    if (this.show) return;
     const t = this.text.hints[this.at];
     this.hint.textContent = Array.isArray(t) ? t[Math.min(this.moves, t.length - 1)] : t;
   }
-  next() { if (this.queue >= 0) { const d = this.queue; this.queue = -1; this.swipe(d); } else this.speed = 1; }
+  async auto(run) {
+    if (this.calm.matches) { this.busy = true; this.ghost = { q: 0.45, old: this.floors }; return; }
+    await this.wait(this.moves ? 0.4 : 0.7); if (run === this.run) this.perform(solve(this.s)[0]);
+  }
+  next() { if (this.show) { this.auto(this.run); return; } if (this.queue >= 0) { const d = this.queue; this.queue = -1; this.swipe(d); } else this.speed = 1; }
   swipe(d) {
     if (this.root.dataset.state !== 'play' || this.done) return;
     this.root.classList.add('on');
@@ -269,14 +279,14 @@ class Game {
       const left = s.rows.length;
       s.rows.forEach((r, j) => this.fall(this.vis.get(r), left - 1 - j));
       if (!left) {
-        const f1 = h.f, last = this.at === WALLS.length - 1;
+        const f1 = h.f, last = !this.show && this.at === this.walls.length - 1;
         if (last) { this.shake = 30; for (let j = 0; j < this.floors; j++) this.shatter(j); this.tween(0.32, q => { this.fell = q * q; }); }
         const x1 = h.x, mid = last ? (s.W - 1) / 2 : x1;
         await this.tween(0.2, q => { h.f = f1 * (1 - q * q); h.x = x1 + (mid - x1) * q; });
         await this.tween(0.28, q => { h.f = 0.8 * Math.sin(q * Math.PI); });
         await this.wait(last ? 0.5 : 0.1); if (run !== this.run) return;
         this.done = true;
-        if (last) { this.tiles.forEach(t => t.className = 'done'); this.root.dataset.state = 'won'; this.busy = false; } else this.load(this.at + 1, 'turn');
+        if (last) { this.tiles.forEach(t => t.className = 'done'); this.root.dataset.state = 'won'; this.busy = false; } else this.load((this.at + 1) % this.walls.length, 'turn');
         return;
       }
       const f1 = h.f, f2 = left - 1 - s.y;
@@ -288,7 +298,7 @@ class Game {
     }
     s.rows.forEach((r, j) => { this.vis.get(r).f = s.rows.length - 1 - j; }); h.f = s.rows.length - 1 - s.y; h.x = s.x;
     this.busy = false; this.idle = this.clock; this.say();
-    if (trapped(s)) { this.queue = -1; await this.wait(0.35); if (run === this.run && !this.busy) this.root.dataset.state = 'stuck'; return; }
+    if (!this.show && trapped(s)) { this.queue = -1; await this.wait(0.35); if (run === this.run && !this.busy) this.root.dataset.state = 'stuck'; return; }
     this.next();
   }
   fall(v, f) { const a = v.f; if (a !== f) this.tween(0.1, q => { v.f = a + (f - a) * q * q; v.sy = q < 1 ? 1 : 0.93; }).then(() => this.tween(0.06, q => { v.sy = 0.93 + 0.07 * q; })); }
@@ -322,7 +332,7 @@ class Game {
     if (!this.W || !this.s) return;
     const { W, H, look } = this; this.ground = Math.max(46, H * 0.09);
     // Alle vier Wände gleich groß, damit das Haus beim Drehen nicht wächst
-    const tall = Math.max(...WALLS.map(w => w.split('/').length)), cell = this.cell = Math.min((W - 44) / 4, (H - this.ground - 150) / (tall + 0.75), 84), w = cell * 4;
+    const tall = Math.max(...this.walls.map(w => w.split('/').length)), cell = this.cell = Math.min((W - 44) / 4, (H - this.ground - 150) / (tall + 0.75), 84), w = cell * 4;
     this.back = this.tex(W, H, c => {
       c.fillStyle = look.sky; c.fillRect(0, 0, W, H); c.globalAlpha = 0.55; dot(c, W * 0.74, H * 0.34, Math.min(W * 0.42, H * 0.3), look.glow); c.globalAlpha = 1;
       c.translate(0, H * 0.5 - this.ground); Art.skyline(c, W, H * 0.5, look.far); c.translate(0, this.ground - H * 0.5);
@@ -331,7 +341,7 @@ class Game {
     this.brick = this.tex(w, cell, c => Art.bricks(c, 4, cell, look));
     this.things = [0, 1, 2, 3].map(i => this.tex(cell * 0.94, cell * 0.94, c => { c.scale(cell * 0.0094, cell * 0.0094); Art.obstacle(c, i); }));
     this.roof = this.tex(w, cell * 0.78, c => Art.roof(c, w, cell, look));
-    this.cores = {}; for (const f of new Set(WALLS.map(l => l.split('/').length))) this.cores[f] = this.tex(w, cell * f, c => Art.core(c, w, cell, f));
+    this.cores = {}; for (const f of new Set(this.walls.map(l => l.split('/').length))) this.cores[f] = this.tex(w, cell * f, c => Art.core(c, w, cell, f));
     this.face = this.tex(w, cell * this.floors, c => { [...this.vis.values()].forEach(v => this.row(c, v, 0, cell * (this.floors - 1 - v.id))); });
   }
   row(c, v, x, y) {
@@ -358,7 +368,7 @@ class Game {
       if (this.fell < 1) { c.drawImage(this.cores[this.floors], left, g - tall - up, w, Math.max(1, tall)); c.drawImage(this.roof, left, g - tall - up - u * 0.78, w, u * 0.78); }
       for (const v of this.vis.values()) { const y = this.py(v.f) + u / 2; c.save(); c.translate(0, y); c.scale(1, v.sy); this.row(c, v, left, -u); c.restore(); }
     }
-    if (this.done && this.at === WALLS.length - 1) this.rubble(c, u, g);
+    if (this.done && !this.show && this.at === this.walls.length - 1) this.rubble(c, u, g);
     if (h.size > 0 && !this.ghost) {
       const z = u * 0.0086 * h.size, bob = this.root.dataset.state === 'won' ? Math.abs(Math.sin(this.clock * 5)) * u * 0.25 + u * 0.55 : 0;
       c.save(); c.translate(this.px(h.x), this.py(h.f) - bob); c.scale(z * h.sx, z * h.sy); c.translate(-50, -74); Art.hero(c, h.look); c.restore();
@@ -380,7 +390,7 @@ class Game {
   }
   /// Zeigt in den ersten Wänden die Bewegung vor.
   tip(c, u) {
-    if (this.busy || this.done || this.root.dataset.state !== 'play' || this.at > 1) return;
+    if (this.show || this.busy || this.done || this.root.dataset.state !== 'play' || this.at > 1) return;
     if (this.at && this.clock - this.idle < 2.5) return;
     if (this.tipKey !== keyOf(this.s) + this.at) { this.tipKey = keyOf(this.s) + this.at; this.tipDir = solve(this.s)?.[0]; }
     if (this.tipDir === undefined) return;
@@ -413,7 +423,11 @@ class Game {
     if (shade) { c.globalAlpha = shade; poly(c, [[A.x, A.y(lo)], [B.x, B.y(lo)], [B.x, B.y(hi)], [A.x, A.y(hi)]], INK); c.globalAlpha = 1; }
   }
 }
-const game = new Game(document.getElementById('spiel'));
+const game = new Game(document.getElementById('spiel')), show = new Game(document.getElementById('schau'), true);
+
+// Die Handys schwingen herein, sobald man bei ihnen ankommt.
+const arrive = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); arrive.unobserve(e.target); } }, { threshold: 0.25 });
+document.documentElement.classList.add('js'); document.querySelectorAll('.phone').forEach(p => arrive.observe(p));
 
 // Der große Klecks schaut dem Mauszeiger nach.
 const eyes = document.getElementById('augen');
