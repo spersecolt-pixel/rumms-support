@@ -186,8 +186,9 @@ const Art = {
 // Ein Haus mit vier Wänden, jede bringt eine Regel bei.
 const WALLS = ['o.../....', '#..o/.#../....', '.#../o##./.#.#/...#', '.#.#/#..o/...#/#..#/..##'];
 
-// Für das Schaufenster-Handy: Hier spielt Klecks von allein, und das Haus dreht sich nach jeder Wand.
-const SHOW = ['...#/...#/#.../##o./#...', '#..#/...#/...#/#.o#/#..#', '.o##/...#/..../...#', '#..#/#o.#/#.../#.../#..#'];
+// Für das Schaufenster-Handy: Es fehlt nur noch ein Zug (x = schon gestrichen). Er löst eine Kette durch die ganze Wand aus,
+// danach dreht sich das Haus zur nächsten, immer im Kreis.
+const SHOW = ['x#x./xx#./#xx./x#x./o...', '.xx#/.#xx/.x#x/.xx#/...o', '#xx./x#x./xx#./o.../x#x.', '.x#x/.xx#/.#xx/.x#x/...o'];
 
 class Game {
   constructor(root, show) {
@@ -217,6 +218,7 @@ class Game {
     this.run++; this.anims = []; this.at = at; this.moves = 0; this.queue = -1; this.speed = 1; this.ghost = null; this.fell = 0; this.done = false; this.root.dataset.state = 'play';
     const old = this.floors;
     this.s = parseLevel(this.walls[at]); this.floors = this.s.rows.length;
+    this.walls[at].split('/').forEach((l, j) => [...l].forEach((c, i) => { if (c === 'x') this.s.rows[j].p |= 1 << i; }));
     this.vis = new Map(this.s.rows.map((r, j) => [r, { id: j, f: this.floors - 1 - j, w: r.w, p: [], sy: 1 }]));
     for (const [r, v] of this.vis) for (let i = 0; i < this.s.W; i++) if (r.p >> i & 1) v.p[i] = -9;
     this.hero = { x: this.s.x, f: this.floors - 1 - this.s.y, sx: 1, sy: 1, size: 1, look: [0, 0] };
@@ -244,7 +246,7 @@ class Game {
   }
   async auto(run) {
     if (this.calm.matches) { this.busy = true; this.ghost = { q: 0.45, old: this.floors }; return; }
-    await this.wait(this.moves ? 0.4 : 0.7); if (run === this.run) this.perform(solve(this.s)[0]);
+    await this.wait(0.9); if (run === this.run) this.perform(solve(this.s)[0]);
   }
   next() { if (this.show) { this.auto(this.run); return; } if (this.queue >= 0) { const d = this.queue; this.queue = -1; this.swipe(d); } else this.speed = 1; }
   swipe(d) {
@@ -262,7 +264,7 @@ class Game {
     if (!path.length) { this.tween(0.1, q => { if (nr !== this.bump) return; const a = 0.1 * Math.sin(q * Math.PI); h.x = x0 + dx * a; h.f = f0 - dy * a; }); return; }
     this.busy = true; this.moves++;
     let hit = 0;
-    await this.tween(0.018 * path.length, q => {
+    await this.tween((this.show ? 0.09 : 0.018) * path.length, q => {
       const k = q * path.length; h.x = x0 + dx * k; h.f = f0 - dy * k; h.sx = dx ? 1.2 : 0.84; h.sy = dx ? 0.84 : 1.2;
       while (hit < Math.floor(k + 1e-6)) { const p = path[hit++]; if (p.fresh) { this.vis.get(rows[p.y]).p[p.x] = this.clock; this.splash(p.x, f0 - dy * hit); } }
     });

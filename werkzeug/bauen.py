@@ -12,7 +12,7 @@ EN = dict(lang="en", file="", title="Rumms: Demolition Puzzle", desc="Drag. Slid
   won="Building down!", wontext="The app has endless new walls that adjust to how you play.", replay="Play again", stuck="Dead end!", stucktext="There is nothing new left to paint here.", retry="Try again",
   t2="All 4 sides must go", p2="When one wall is down, the building turns to the next. After the last one, the whole thing collapses. The walls get harder as you get better.",
   t3="New every day", pill3="5 walls a day, 16 characters", p3="The Daily Challenge is the same for everyone. Beat your best score of the day and send it to your friends.",
-  p4="Every wall earns XP, and XP brings new characters.",
+  p4="And there is a whole crew to play with.", crew="The 16 characters",
   fair=["ads", "in-app purchases", "accounts", "tracking"], fairp="Rumms is free and works offline.",
   t5="Bring down the house!", need="For iPhone, iOS 17+",
   game=dict(hints=[["Hi, I'm Klecks! Drag to the right.", "Floor full, floor falls! Now left."], ["I slide until something stops me.", "Paint the whole floor!"], ["Crash! I smash whatever I land on."], ["Last wall! Then it all comes down."]], boom=["Rumms!", "Double Rumms!", "Triple Rumms!", "MEGA RUMMS!"], chain="Chain ×#!", crash="Crash!"))
@@ -23,7 +23,7 @@ DE = dict(lang="de", file="de.html", title="Rumms: Schiebepuzzle", desc="Schieb.
   won="Haus ist weg!", wontext="In der App warten immer neue Wände, die sich deinem Können anpassen.", replay="Nochmal spielen", stuck="Sackgasse!", stucktext="Hier gibt es nichts Neues mehr zu streichen.", retry="Nochmal",
   t2="Alle 4 Seiten weg", p2="Ist eine Wand abgerissen, dreht sich das Haus zur nächsten. Nach der letzten stürzt alles ein. Die Wände werden schwerer, je besser du wirst.",
   t3="Täglich neu", pill3="5 Wände am Tag, 16 Figuren", p3="Die Daily Challenge ist für alle gleich. Überbiete deinen Bestwert des Tages und schick ihn deinen Freunden.",
-  p4="Jede Wand bringt XP, und mit XP kommen neue Figuren dazu.",
+  p4="Und zum Spielen gibt es eine ganze Truppe.", crew="Die 16 Figuren",
   fair=["Werbung", "In-App-Käufe", "Konten", "Tracking"], fairp="Rumms ist kostenlos und läuft offline.",
   t5="Reiß das Haus ab!", need="Für iPhone ab iOS 17",
   game=dict(hints=[["Hi, ich bin Klecks! Zieh nach rechts.", "Etage voll, Etage fällt! Jetzt nach links."], ["Ich rutsche, bis mich etwas stoppt.", "Mach die ganze Etage bunt!"], ["Krach! Worauf ich lande, das geht kaputt."], ["Letzte Wand! Dann fällt das ganze Haus."]], boom=["Rumms!", "Doppel-Rumms!", "Dreifach-Rumms!", "MEGA-RUMMS!"], chain="Kette ×#!", crash="Krach!"))
@@ -42,14 +42,34 @@ def klecks():
 <g fill="#fff"><ellipse cx="35" cy="75" rx="11" ry="12"/><ellipse cx="65" cy="75" rx="11" ry="12"/></g><g id="augen" fill="#2B1B36"><ellipse cx="36" cy="75.5" rx="6" ry="6.5"/><ellipse cx="66" cy="75.5" rx="6" ry="6.5"/></g>
 <path d="M41.3 92.2A9 9 0 0 0 58.7 92.2" fill="none" stroke="#2B1B36" stroke-width="4" stroke-linecap="round"/><path fill="#FFC62B" d="M18 48a32 32 0 0 1 64 0z"/><rect x="10" y="44" width="80" height="9" rx="4.5" fill="#F0A714"/><rect x="44" y="12" width="12" height="34" rx="5" fill="#FFE08A"/></g></g></svg>'''
 
-CREW = [(1, "1.000", 1), (2, "3.000", 2), (3, "7.000", 3), (4, "13.000", 4), (5, "21.000", 5), (6, "32.000", 6), (7, "46.000", 7)]
+# Alle 16 Figuren, gezeichnet wie in der App (Rumms/Art.swift).
+def poly(pts, c): return f'<path fill="{c}" d="M{"L".join(f"{x} {y}" for x, y in pts)}z"/>'
+def bar(x, y, w, h, r, c): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{c}"/>'
+HATS = {
+  "helmet": '<path fill="#FFC62B" d="M18 48a32 32 0 0 1 64 0z"/>' + bar(10, 44, 80, 9, 4.5, "#F0A714") + bar(44, 12, 12, 34, 5, "#FFE08A"),
+  "sprout": bar(47, 14, 6, 26, 3, "#3F7F2B") + '<g fill="#4FA035"><ellipse cx="34" cy="15" rx="16" ry="9"/><ellipse cx="66" cy="11" rx="16" ry="9"/></g>',
+  "cap": '<path fill="#3557E0" d="M18 48a30 30 0 0 1 60 0z"/>' + bar(46, 42, 52, 9, 4.5, "#233DAE"),
+  "bow": poly([(50, 30), (18, 12), (18, 46)], "#E93D74") + poly([(50, 30), (82, 12), (82, 46)], "#E93D74") + bar(42, 21, 16, 17, 6, "#B92558"),
+  "horns": poly([(18, 52), (12, 10), (42, 38)], "#2B1B36") + poly([(82, 52), (88, 10), (58, 38)], "#2B1B36"),
+  "party": poly([(26, 44), (50, 0), (74, 44)], "#12A5A0") + poly([(35, 28), (43, 13), (68, 33), (74, 44), (71, 44)], "#FFC62B"),
+  "halo": '<ellipse cx="50" cy="17.5" rx="26" ry="7.5" fill="none" stroke="#FFC62B" stroke-width="7"/>',
+  "crown": poly([(22, 48), (18, 12), (36, 28), (50, 6), (64, 28), (82, 12), (78, 48)], "#E93D74") + bar(21, 40, 58, 10, 4, "#B92558"),
+}
+CREW = [("FF8A1F", "helmet"), ("7CC243", "sprout"), ("5AB4F2", "cap"), ("FF9CC2", "bow"), ("D93A3A", "horns"), ("A77BE8", "party"), ("FFFFFF", "halo"), ("FFC62B", "crown"),
+        ("5FD3B0", "bow"), ("8A6A9C", "helmet"), ("F2503B", "sprout"), ("57496B", "horns"), ("F7E3B5", "cap"), ("BFEAF5", "halo"), ("F56BD0", "party"), ("3557E0", "crown")]
+def figur(color, hat):
+    shade = "#" + "".join(f"{round(int(color[i:i+2], 16) * .86):02X}" for i in (0, 2, 4))
+    return (f'<svg viewBox="0 0 100 120"><circle cx="50" cy="74" r="45" fill="#fff"/><circle cx="50" cy="74" r="40" fill="{shade}"/><path fill="#{color}" d="M50 34A40 40 0 0 0 16.9 96.4A40 40 0 0 0 80.6 48.3A40 40 0 0 0 50 34z"/>'
+            '<g fill="#fff"><ellipse cx="35" cy="75" rx="11" ry="12"/><ellipse cx="65" cy="75" rx="11" ry="12"/></g><g fill="#2B1B36"><ellipse cx="36" cy="75.5" rx="6" ry="6.5"/><ellipse cx="66" cy="75.5" rx="6" ry="6.5"/></g>'
+            f'<path d="M41.3 92.2A9 9 0 0 0 58.7 92.2" fill="none" stroke="#2B1B36" stroke-width="4" stroke-linecap="round"/>{HATS[hat]}</svg>')
 
 def page(t):
     de = t["lang"] == "de"
     e = html.escape
     # Deutsche Besucher landen von selbst auf Deutsch; wer hier auf „English" tippt, bleibt auf Englisch.
     jump = "" if de else "<script>if(/^de/i.test(navigator.language)&&!document.referrer.startsWith(location.origin))location.replace('de.html')</script>"
-    crew = "".join(f'<li><img src="bilder/figur{n}.png" alt="" width="240" height="288" loading="lazy"><i style="--n:{h}"></i><span>{xp if de else xp.replace(".", ",")}<small>XP</small></span></li>' for n, xp, h in CREW)
+    rows = ["".join(figur(*c) for c in CREW[i:i + 8]) for i in (8, 0)]
+    crew = f'<div class="crew" role="img" aria-label="{t["crew"]}"><div>{rows[0]}</div><div>{rows[1]}</div></div>'
     return f'''<!doctype html>
 <html lang="{t["lang"]}"><head><meta charset="utf-8">{jump}<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{t["title"]}</title><meta name="description" content="{e(t["desc"])}">
@@ -72,7 +92,7 @@ def page(t):
 </div></div></header>
 <main>
 <section class="teal split band"><div><h2>{t["t2"]}</h2><p>{t["p2"]}</p></div><div class="phone live" id="schau" data-state="play" data-text="{e(json.dumps(t["game"], ensure_ascii=False))}" aria-hidden="true"><canvas></canvas><div class="tiles"><i></i><i></i><i></i><i></i></div></div></section>
-<section class="night split band"><div><h2>{t["t3"]}</h2><span class="pill">{t["pill3"]}</span><p>{t["p3"]} {t["p4"]}</p><ol class="stairs" aria-label="XP">{crew}</ol></div><div class="phone"><img src="bilder/{t["lang"]}-daily.jpg" alt="" width="552" height="1200" loading="lazy"></div></section>
+<section class="night split band"><div><h2>{t["t3"]}</h2><span class="pill">{t["pill3"]}</span><p>{t["p3"]} {t["p4"]}</p>{crew}</div><div class="phone"><img src="bilder/{t["lang"]}-daily.jpg" alt="" width="552" height="1200" loading="lazy"></div></section>
 <section class="fair band"><div class="zero">0</div><div><ul>{"".join(f"<li>{x}</li>" for x in t["fair"])}</ul><p>{t["fairp"]}</p></div></section>
 <section class="last brick band"><h2>{t["t5"]}</h2><a class="btn" href="{STORE}">{t["get"]}</a><span class="pill">{t["need"]}</span></section>
 </main>
