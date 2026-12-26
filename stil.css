@@ -85,4 +85,12 @@ footer a{display:flex;align-items:center;min-height:44px;padding:0 10px}footer s
 .split{grid-template-columns:minmax(0,1fr);gap:0}.split>div:not(.phone){padding-bottom:0}.phone{margin-block:44px 60px;width:min(82%,300px)}.night.split{row-gap:16px;justify-items:start}.night.split>div:first-child{display:contents}.night h2{margin-top:64px}.night .phone{margin-block:28px 14px}.night .crew{order:3}.crew svg{width:128%;margin-left:-14%}
 .fair ul{columns:1}.fair>div:last-child{display:contents}.fair p{grid-column:1/-1;margin:0}
 nav{gap:0}nav a{padding:0 9px}
+footer span{flex:0 0 100%}footer a{padding:0 18px 0 0}
 }
+@media(prefers-reduced-motion:reduce){.js .phone{opacity:0}.js .phone.in{opacity:1;transition:opacity .6s}}
+
+/* Hilfe, Datenschutz, Impressum */
+.doc{background:var(--cream)}.doc .hero{padding-block:34px}.doc h1{font-size:clamp(38px,6vw,60px);margin-left:.12em}
+.doc main{padding-block:14px 56px}.doc main>*{max-width:42em}
+.doc main h2{margin:30px 0 6px;color:var(--ink);font-size:23px;-webkit-text-stroke:0;word-spacing:normal;letter-spacing:0;line-height:1.25}
+.doc main p{margin:0 0 10px}.doc main a{color:var(--deep);font-weight:800}

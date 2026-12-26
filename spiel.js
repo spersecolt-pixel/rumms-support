@@ -244,8 +244,8 @@ class Game {
     const t = this.text.hints[this.at];
     this.hint.textContent = Array.isArray(t) ? t[Math.min(this.moves, t.length - 1)] : t;
   }
+  // Läuft wie in der App auch bei „Bewegung reduzieren“, dann ohne Wackeln und mit wenig Trümmern.
   async auto(run) {
-    if (this.calm.matches) { this.busy = true; this.ghost = { q: 0.45, old: this.floors }; return; }
     await this.wait(0.9); if (run === this.run) this.perform(solve(this.s)[0]);
   }
   next() { if (this.show) { this.auto(this.run); return; } if (this.queue >= 0) { const d = this.queue; this.queue = -1; this.swipe(d); } else this.speed = 1; }
