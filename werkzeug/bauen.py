@@ -76,7 +76,7 @@ def page(t):
 <meta name="apple-itunes-app" content="app-id=6851404157"><meta name="theme-color" content="#43304F">
 <link rel="canonical" href="{BASE}{t["file"]}"><link rel="alternate" hreflang="en" href="{BASE}"><link rel="alternate" hreflang="de" href="{BASE}de.html"><link rel="alternate" hreflang="x-default" href="{BASE}">
 <meta property="og:type" content="website"><meta property="og:title" content="{t["title"]}"><meta property="og:description" content="{e(t["desc"])}"><meta property="og:url" content="{BASE}{t["file"]}"><meta property="og:image" content="{BASE}bilder/vorschau.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="stylesheet" href="stil.css"></head><body>
+<link rel="icon" href="favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="stil.css"></head><body>
 <nav class="band"><a class="home" href="{t["file"] or "./"}"><img src="icon.png" alt="" width="44" height="44">Rumms</a><a href="{t["help_url"]}">{t["help"]}</a><a href="{t["other_url"]}" lang="{t["other_lang"]}" hreflang="{t["other_lang"]}">{t["other"]}</a></nav>
 <header class="hero brick band">
 <div class="top"><div><div class="klecks"><div class="trail"></div>{klecks()}</div>
