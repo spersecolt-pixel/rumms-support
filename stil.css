@@ -94,3 +94,7 @@ footer span{flex:0 0 100%}footer a{padding:0 18px 0 0}
 .doc main{padding-block:14px 56px}.doc main>*{max-width:42em}
 .doc main h2{margin:30px 0 6px;color:var(--ink);font-size:23px;-webkit-text-stroke:0;word-spacing:normal;letter-spacing:0;line-height:1.25}
 .doc main p{margin:0 0 10px}.doc main a{color:var(--deep);font-weight:800}
+
+/* Fragen und Antworten */
+.faq{background:var(--cream);padding-block:64px}.faq details{max-width:44em;border-bottom:3px solid #E9D5BC}
+.faq summary{padding:16px 0;font-size:20px;font-weight:900;cursor:pointer;color:var(--ink)}.faq details p{margin:0 0 18px;font-size:18px;color:var(--ink)}
