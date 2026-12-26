@@ -2,7 +2,7 @@
 """Baut index.html (Englisch) und de.html (Deutsch) aus einer Vorlage. Aufruf: python3 werkzeug/bauen.py"""
 import json, math, pathlib, random, html
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BASE = "https://spersecolt-pixel.github.io/rumms-support/"   # bei eigener Domain hier ändern
+BASE = "https://rumms.nils-koehler.com/"   # bei eigener Domain hier ändern
 STORE = "https://apps.apple.com/app/id6851404157"
 
 EN = dict(lang="en", file="", title="Rumms: Demolition Puzzle", desc="Drag. Slide. Rumms! Paint whole floors and bring the building down. Play four walls right here in your browser. Free for iPhone.",
