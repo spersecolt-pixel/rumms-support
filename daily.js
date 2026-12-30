@@ -124,7 +124,7 @@ class Daily extends Game {
     if (stars > 1 && this.at < 4) this.shout(`${stars === 3 ? tr('Perfect!', 'Perfekt!') : tr('Strong!', 'Stark!')} +${num(bonus)}`, 44, null, stars === 3 ? GOLD : '#fff');
   }
   finished() {
-    if (this.practice) { this.challenge(); return; }
+    if (this.practice) { showTips(); return; }   // nach dem Üben: womit man Punkte macht
     const old = this.best, s = this.score, best = Math.max(old, s);
     this.kept = { day: this.day, best }; memo.set(this.kept); this.hud(); preparePhoto(best);
     this.$('.total').textContent = tr(`${num(s)} points`, `${num(s)} Punkte`);
@@ -187,7 +187,15 @@ const old = memo.get();
 if (old.day === dayOf(new Date()) && old.best) { $('.mine').hidden = false; $('.mine').textContent = tr(`Your best today: ${num(old.best)}`, `Dein Bestwert heute: ${num(old.best)}`); }
 $('.play').addEventListener('click', () => { daily.challenge(); daily.canvas.focus({ preventScroll: true }); });
 $('.howto').addEventListener('click', () => { daily.learn(); daily.canvas.focus({ preventScroll: true }); });
-$('.skip').addEventListener('click', () => { daily.challenge(); daily.canvas.focus({ preventScroll: true }); });
+$('.skip').addEventListener('click', () => showTips());
+
+// Punkte-Tipps: nach dem Üben und vom Endbildschirm aus. Die Zahlen darin kommen aus Points.
+const tips = document.getElementById('tipps'), start = () => { daily.challenge(); daily.canvas.focus({ preventScroll: true }); };
+function showTips() { if (!tips.open) tips.showModal(); }
+$('.tips').addEventListener('click', showTips);
+tips.querySelector('.los').addEventListener('click', () => { tips.close(); start(); });
+tips.addEventListener('click', e => { if (e.target === tips) tips.close(); });
+tips.addEventListener('close', () => { if (daily.practice) start(); });   // weggetippt nach dem Üben: trotzdem weiter
 
 // Das geteilte Bild, 1080 × 1350, wie in der App (Share.swift). Gezeichnet, sobald die Punkte feststehen: Das Teilen-Menü darf auf nichts warten.
 const logo = new Image(); logo.src = document.querySelector('nav img').src;
