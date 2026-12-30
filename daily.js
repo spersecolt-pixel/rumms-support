@@ -124,7 +124,7 @@ class Daily extends Game {
     if (stars > 1 && this.at < 4) this.shout(`${stars === 3 ? tr('Perfect!', 'Perfekt!') : tr('Strong!', 'Stark!')} +${num(bonus)}`, 44, null, stars === 3 ? GOLD : '#fff');
   }
   finished() {
-    if (this.practice) { this.challenge(); return; }
+    if (this.practice) { explain(() => this.challenge()); return; }   // Nach der Übung: erst wie es Punkte gibt, dann los
     const old = this.best, s = this.score, best = Math.max(old, s);
     this.kept = { day: this.day, best }; memo.set(this.kept); this.hud(); preparePhoto(best);
     this.$('.total').textContent = tr(`${num(s)} points`, `${num(s)} Punkte`);
@@ -188,6 +188,17 @@ if (old.day === dayOf(new Date()) && old.best) { $('.mine').hidden = false; $('.
 $('.play').addEventListener('click', () => { daily.challenge(); daily.canvas.focus({ preventScroll: true }); });
 $('.howto').addEventListener('click', () => { daily.learn(); daily.canvas.focus({ preventScroll: true }); });
 $('.skip').addEventListener('click', () => { daily.challenge(); daily.canvas.focus({ preventScroll: true }); });
+
+// Wie es viele Punkte gibt. Die Zahlen stehen in Points und müssen dazu passen.
+const guide = document.getElementById('punkte');
+let after = null;
+function explain(then) {
+  after = then || null; guide.querySelector('.ok').textContent = then ? tr('Let’s go', 'Los geht’s') : tr('Got it', 'Alles klar');
+  if (!guide.open) guide.showModal(); guide.scrollTop = 0;
+}
+guide.addEventListener('close', () => { const then = after; after = null; if (then) { then(); daily.canvas.focus({ preventScroll: true }); } });
+guide.addEventListener('click', e => { if (e.target === guide || e.target.closest('.ok')) guide.close(); });
+$('.tips').addEventListener('click', () => explain());
 
 // Das geteilte Bild, 1080 × 1350, wie in der App (Share.swift). Gezeichnet, sobald die Punkte feststehen: Das Teilen-Menü darf auf nichts warten.
 const logo = new Image(); logo.src = document.querySelector('nav img').src;
