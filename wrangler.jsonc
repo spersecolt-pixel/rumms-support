@@ -1,0 +1,12 @@
+{
+  // Webseite bei Cloudflare (Workers, nur statische Dateien). Hochladen: npx wrangler deploy
+  "name": "rumms",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./",
+    // Adressen bleiben genau wie bei GitHub Pages, ohne automatische Weiterleitung von de.html auf /de. Kurze Adressen stehen in _redirects.
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

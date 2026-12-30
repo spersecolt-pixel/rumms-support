@@ -1,0 +1,9 @@
+.git
+.gitignore
+.assetsignore
+.nojekyll
+.wrangler
+CNAME
+werkzeug
+wrangler.jsonc
+node_modules
