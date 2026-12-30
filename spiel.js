@@ -191,8 +191,8 @@ const WALLS = ['o.../....', '#..o/.#../....', '.#../o##./.#.#/...#', '.#.#/#..o/
 const SHOW = ['x#x./xx#./#xx./x#x./o...', '.xx#/.#xx/.x#x/.xx#/...o', '#xx./x#x./xx#./o.../x#x.', '.x#x/.xx#/.#xx/.x#x/...o'];
 
 class Game {
-  constructor(root, show) {
-    this.show = show; this.walls = show ? SHOW : WALLS;
+  constructor(root, show, walls) {
+    this.show = show; this.walls = walls || (show ? SHOW : WALLS); this.headroom = 150;
     this.root = root; this.text = JSON.parse(root.dataset.text); this.canvas = root.querySelector('canvas'); this.c = this.canvas.getContext('2d');
     this.calm = matchMedia('(prefers-reduced-motion: reduce)');
     this.steer = new Steering(); this.anims = []; this.bits = []; this.calls = []; this.round = 0; this.clock = 0; this.run = 0; this.shake = 0;
@@ -205,18 +205,27 @@ class Game {
     cv.addEventListener('pointermove', e => { if (e.isPrimary && cv.hasPointerCapture(e.pointerId)) this.steerTo(e); });
     for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => this.steer.lift());
     cv.addEventListener('keydown', e => { const d = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key); if (d >= 0) { e.preventDefault(); root.classList.remove('touched'); this.swipe(d); } });
-    root.querySelector('.again').addEventListener('click', () => { if (this.moves && !this.busy) this.load(this.at, 'again'); cv.focus({ preventScroll: true }); });
-    root.querySelector('.retry').addEventListener('click', () => { this.load(this.at, 'again'); cv.focus({ preventScroll: true }); });
-    root.querySelector('.replay').addEventListener('click', () => { this.round++; this.look = LOOKS[this.round % LOOKS.length]; this.load(0, 'fresh'); cv.focus({ preventScroll: true }); });
+    root.querySelector('.again').addEventListener('click', () => { if (this.moves && !this.busy) this.restart(); cv.focus({ preventScroll: true }); });
+    root.querySelector('.retry').addEventListener('click', () => { this.restart(); cv.focus({ preventScroll: true }); });
+    root.querySelector('.replay').addEventListener('click', () => { this.replay(); cv.focus({ preventScroll: true }); });
     // Auf dem Handy gehört senkrechtes Wischen der Seite, bis das Spiel läuft. Sonst käme man nicht vorbei.
     for (const b of root.querySelectorAll('.go')) b.addEventListener('click', e => { root.classList.add('on'); root.classList.toggle('touched', e.detail > 0); cv.focus({ preventScroll: true }); });
-    this.look = LOOKS[0]; this.load(0, 'fresh');
+    this.look = LOOKS[0]; this.begin();
   }
+  // Was eine Runde ausmacht. Die Daily Challenge (daily.js) ersetzt das durch Punkte, Booster und das genaue Sackgassen-Urteil.
+  begin() { this.load(0, 'fresh'); }
+  replay() { this.round++; this.look = LOOKS[this.round % LOOKS.length]; this.load(0, 'fresh'); }
+  restart() { this.load(this.at, 'again'); }
+  crashed(n, chain) { const T = this.text; return chain ? T.chain.replace('#', chain + 1) : T.boom[Math.min(n, 4) - 1]; }
+  bumped() {}
+  moved() { return trapped(this.s); }          // true = Sackgasse
+  cleared() {}
+  finished() { this.root.dataset.state = 'won'; }
   steerTo(e) { const d = this.steer.move({ x: e.clientX, y: e.clientY }, e.timeStamp / 1000); if (d >= 0) this.swipe(d); }
 
   load(at, entry) {
     this.run++; this.anims = []; this.at = at; this.moves = 0; this.queue = -1; this.speed = 1; this.ghost = null; this.fell = 0; this.done = false; this.root.dataset.state = 'play';
-    const old = this.floors;
+    const old = this.s && this.cell && { f: this.floors, w: this.cell * this.s.W, h: this.cell * this.floors };
     this.s = parseLevel(this.walls[at]); this.floors = this.s.rows.length;
     this.walls[at].split('/').forEach((l, j) => [...l].forEach((c, i) => { if (c === 'x') this.s.rows[j].p |= 1 << i; }));
     this.vis = new Map(this.s.rows.map((r, j) => [r, { id: j, f: this.floors - 1 - j, w: r.w, p: [], sy: 1 }]));
@@ -261,7 +270,7 @@ class Game {
     h.look = [dx, dy];
     const path = slide(s, d);
     const nr = this.bump = (this.bump || 0) + 1;
-    if (!path.length) { this.tween(0.1, q => { if (nr !== this.bump) return; const a = 0.1 * Math.sin(q * Math.PI); h.x = x0 + dx * a; h.f = f0 - dy * a; }); return; }
+    if (!path.length) { this.tween(0.1, q => { if (nr !== this.bump) return; const a = 0.1 * Math.sin(q * Math.PI); h.x = x0 + dx * a; h.f = f0 - dy * a; }); this.bumped(); return; }
     this.busy = true; this.moves++;
     let hit = 0;
     await this.tween((this.show ? 0.09 : 0.018) * path.length, q => {
@@ -276,8 +285,8 @@ class Game {
       await this.wait(0.045); if (run !== this.run) return;
       for (const g of w.gone) { this.shatter(this.vis.get(g.row).f); this.vis.delete(g.row); }
       this.shake = 4 + w.gone.length * 4 + chain * 3; if (this.root.classList.contains('touched')) navigator.vibrate?.(20 + 15 * w.gone.length);
-      const T = this.text, n = w.gone.length;
-      this.shout(chain ? T.chain.replace('#', chain + 1) : T.boom[Math.min(n, 4) - 1], 34 + Math.min(n + chain * 2, 5) * 4);
+      const n = w.gone.length;
+      this.shout(this.crashed(n, chain), 34 + Math.min(n + chain * 2, 5) * 4);
       const left = s.rows.length;
       s.rows.forEach((r, j) => this.fall(this.vis.get(r), left - 1 - j));
       if (!left) {
@@ -287,20 +296,20 @@ class Game {
         await this.tween(0.2, q => { h.f = f1 * (1 - q * q); h.x = x1 + (mid - x1) * q; });
         await this.tween(0.28, q => { h.f = 0.8 * Math.sin(q * Math.PI); });
         await this.wait(last ? 0.5 : 0.1); if (run !== this.run) return;
-        this.done = true;
-        if (last) { this.tiles.forEach(t => t.className = 'done'); this.root.dataset.state = 'won'; this.busy = false; } else this.load((this.at + 1) % this.walls.length, 'turn');
+        this.done = true; this.cleared();
+        if (last) { this.tiles.forEach(t => t.className = 'done'); this.busy = false; this.finished(); } else this.load((this.at + 1) % this.walls.length, 'turn');
         return;
       }
       const f1 = h.f, f2 = left - 1 - s.y;
       await this.tween(0.11, q => { h.f = f1 + (f2 - f1) * q * q; }); if (run !== this.run) return;
       const v = this.vis.get(s.rows[s.y]);
-      if (w.smash) { v.w &= ~(1 << s.x); this.chunks(h.x, h.f, 12, [INK, '#FFD97A', '#C9D3DB']); this.shout(T.crash, 24, h); this.shake = Math.max(this.shake, 8); }
+      if (w.smash) { v.w &= ~(1 << s.x); this.chunks(h.x, h.f, 12, [INK, '#FFD97A', '#C9D3DB']); this.shout(this.text.crash, 24, h); this.shake = Math.max(this.shake, 8); }
       if (v.p[s.x] === undefined) v.p[s.x] = this.clock;
       await this.wait(0.04); if (run !== this.run) return;
     }
     s.rows.forEach((r, j) => { this.vis.get(r).f = s.rows.length - 1 - j; }); h.f = s.rows.length - 1 - s.y; h.x = s.x;
     this.busy = false; this.idle = this.clock; this.say();
-    if (!this.show && trapped(s)) { this.queue = -1; await this.wait(0.35); if (run === this.run && !this.busy) this.root.dataset.state = 'stuck'; return; }
+    if (!this.show && this.moved(path.some(p => p.fresh))) { this.queue = -1; await this.wait(0.35); if (run === this.run && !this.busy) this.root.dataset.state = 'stuck'; return; }
     this.next();
   }
   fall(v, f) { const a = v.f; if (a !== f) this.tween(0.1, q => { v.f = a + (f - a) * q * q; v.sy = q < 1 ? 1 : 0.93; }).then(() => this.tween(0.06, q => { v.sy = 0.93 + 0.07 * q; })); }
@@ -321,7 +330,7 @@ class Game {
   }
   shatter(f) { const l = this.look; for (let i = 0; i < this.s.W; i++) this.chunks(i, f, this.calm.matches ? 2 : 5, [l.paint, l.dark, l.wall]); }
   splash(x, f) { if (!this.calm.matches) for (let i = 0; i < 2; i++) this.bits.push({ round: true, x, f, s: 0.05 + Math.random() * 0.05, vx: Math.random() * 1.4 - 0.7, vf: Math.random() * 1.4 - 0.7, c: this.look.paint, t: 0, dur: 0.25 }); }
-  shout(text, pt, at) { if (!at) this.calls = this.calls.filter(c => c.at); this.calls.push({ text, pt, at: at && { x: at.x, f: at.f }, tilt: Math.random() * 0.18 - 0.09, t: 0, dur: 0.72 }); }
+  shout(text, pt, at, color = '#fff') { if (!at) this.calls = this.calls.filter(c => c.at); this.calls.push({ text, pt, color, at: at && { x: at.x, f: at.f }, tilt: Math.random() * 0.18 - 0.09, t: 0, dur: 0.72 }); }
 
   // Bild
   resize() {
@@ -333,14 +342,15 @@ class Game {
   paintTextures() {
     if (!this.W || !this.s) return;
     const { W, H, look } = this; this.ground = Math.max(46, H * 0.09);
-    // Alle vier Wände gleich groß, damit das Haus beim Drehen nicht wächst
-    const tall = Math.max(...this.walls.map(w => w.split('/').length)), cell = this.cell = Math.min((W - 44) / 4, (H - this.ground - 150) / (tall + 0.75), 84), w = cell * 4;
+    // Alle vier Wände gleich groß, damit das Haus beim Drehen nicht wächst. Sind die Wände verschieden breit, bekommt jede ihre eigene Größe.
+    const n = this.s.W, even = this.walls.every(l => l.split('/')[0].length === n), tall = even ? Math.max(...this.walls.map(l => l.split('/').length)) : this.floors;
+    const cell = this.cell = Math.min((W - 44) / n, (H - this.ground - this.headroom) / (tall + 0.75), 84), w = cell * n;
     this.back = this.tex(W, H, c => {
       c.fillStyle = look.sky; c.fillRect(0, 0, W, H); c.globalAlpha = 0.55; dot(c, W * 0.74, H * 0.34, Math.min(W * 0.42, H * 0.3), look.glow); c.globalAlpha = 1;
       c.translate(0, H * 0.5 - this.ground); Art.skyline(c, W, H * 0.5, look.far); c.translate(0, this.ground - H * 0.5);
       c.fillStyle = STREET; c.fillRect(0, H - this.ground, W, this.ground); c.fillStyle = LINE; c.fillRect(0, H - this.ground, W, 7);
     });
-    this.brick = this.tex(w, cell, c => Art.bricks(c, 4, cell, look));
+    this.brick = this.tex(w, cell, c => Art.bricks(c, n, cell, look));
     this.things = [0, 1, 2, 3].map(i => this.tex(cell * 0.94, cell * 0.94, c => { c.scale(cell * 0.0094, cell * 0.0094); Art.obstacle(c, i); }));
     this.roof = this.tex(w, cell * 0.78, c => Art.roof(c, w, cell, look));
     this.cores = {}; for (const f of new Set(this.walls.map(l => l.split('/').length))) this.cores[f] = this.tex(w, cell * f, c => Art.core(c, w, cell, f));
@@ -364,7 +374,7 @@ class Game {
     const { c, W, H, k, cell: u, hero: h } = this, w = u * this.s.W, left = (W - w) / 2, g = H - this.ground;
     c.setTransform(k, 0, 0, k, 0, 0); c.drawImage(this.back, 0, 0, W, H);
     const a = this.shake; c.translate((Math.random() * 2 - 1) * a, (Math.random() * 2 - 1) * a * 0.7);
-    if (this.ghost) this.cuboid(this.ghost, left, w, g);
+    if (this.ghost) this.cuboid(this.ghost, w, g);
     else {
       const up = (this.lift || 0) * u, tall = this.floors * u * (1 - this.fell);
       if (this.fell < 1) { c.drawImage(this.cores[this.floors], left, g - tall - up, w, Math.max(1, tall)); c.drawImage(this.roof, left, g - tall - up - u * 0.78, w, u * 0.78); }
@@ -387,7 +397,7 @@ class Game {
       c.save(); c.globalAlpha = 1 - Math.min(1, out); c.font = `900 ${m.pt}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; c.textAlign = 'center';
       const fit = Math.min(1, (W - 50) / c.measureText(m.text).width);
       c.translate(m.at ? this.px(m.at.x) : W / 2, (m.at ? this.py(m.at.f) : H * 0.4) - out * 50); c.rotate(m.tilt); c.scale(z * fit, z * fit);
-      c.lineJoin = 'round'; c.lineWidth = m.pt * 0.2; c.strokeStyle = INK; c.strokeText(m.text, 0, 0); c.fillStyle = '#fff'; c.fillText(m.text, 0, 0); c.restore();
+      c.lineJoin = 'round'; c.lineWidth = m.pt * 0.2; c.strokeStyle = INK; c.strokeText(m.text, 0, 0); c.fillStyle = m.color; c.fillText(m.text, 0, 0); c.restore();
     }
   }
   /// Zeigt in den ersten Wänden die Bewegung vor.
@@ -407,13 +417,13 @@ class Game {
     for (let i = 0; i < 26; i++) { const lv = i < 11 ? 0 : i < 20 ? 1 : 2, n = [11, 9, 6][lv], j = i - [0, 11, 20][lv]; c.save(); c.translate(this.px(this.hero.x) + (j - (n - 1) / 2) * u * 0.27, g - u * (0.12 + lv * 0.2)); c.rotate(Math.sin(i * 7.3) * 0.6); c.fillStyle = col[(i * 5 + lv) % 6]; c.fillRect(-u * 0.19, -u * 0.13, u * 0.38, u * 0.26); c.restore(); }
   }
   /// Dreht das Haus wie einen echten Quader: Die Ecke zwischen Rohbau und neuer Wand wandert quer durchs Bild.
-  cuboid({ q, old }, left, w, g) {
-    const u = this.cell, co = Math.cos(q * Math.PI / 2), si = Math.sin(q * Math.PI / 2), h = w / 2, tall = (old + (this.floors - old) * q) * u, crown = u * 0.78, far = h * 4.5, eye = tall * 0.3, cx = left + h;
+  cuboid({ q, old }, to, g) {
+    const u = this.cell, w = old.w + (to - old.w) * q, co = Math.cos(q * Math.PI / 2), si = Math.sin(q * Math.PI / 2), h = w / 2, tall = old.h + (this.floors * u - old.h) * q, crown = u * 0.78, far = h * 4.5, eye = tall * 0.3, cx = this.W / 2;
     const at = (x, z) => { const m = far / (far + z * co - x * si + h); return { x: cx + (x * co + z * si) * m, m, y: v => g - eye - (v - eye) * m }; };
     const edge = [at(-h, -h), at(h, -h), at(h, h)];
     for (const i of q < 0.5 ? [1, 0] : [0, 1]) {
       const A = edge[i], B = edge[i + 1]; if (B.x - A.x < 0.5) continue;
-      this.warp(i ? this.face : this.cores[old], A, B, 0, tall, 0.55 * (i ? 1 - q : q)); this.warp(this.roof, A, B, tall, tall + crown, 0);
+      this.warp(i ? this.face : this.cores[old.f], A, B, 0, tall, 0.55 * (i ? 1 - q : q)); this.warp(this.roof, A, B, tall, tall + crown, 0);
     }
   }
   warp(img, A, B, lo, hi, shade) {
@@ -425,7 +435,7 @@ class Game {
     if (shade) { c.globalAlpha = shade; poly(c, [[A.x, A.y(lo)], [B.x, B.y(lo)], [B.x, B.y(hi)], [A.x, A.y(hi)]], INK); c.globalAlpha = 1; }
   }
 }
-const game = new Game(document.getElementById('spiel')), show = new Game(document.getElementById('schau'), true);
+const game = document.getElementById('schau') && new Game(document.getElementById('spiel')), show = game && new Game(document.getElementById('schau'), true);
 
 // Die Handys schwingen herein, sobald man bei ihnen ankommt.
 const arrive = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); arrive.unobserve(e.target); } }, { threshold: 0.25 });

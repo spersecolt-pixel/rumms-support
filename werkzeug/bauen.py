@@ -13,7 +13,7 @@ EN = dict(lang="en", file="", title="Rumms: Demolition Puzzle for iPhone, no ads
   won="Building down!", wontext="The app has endless new walls that adjust to how you play.", replay="Play again", stuck="Dead end!", stucktext="There is nothing new left to paint here.", retry="Try again",
   t2="All 4 sides must go", p2="When one wall is down, the building turns to the next. After the last one, the whole thing collapses. The walls get harder as you get better.",
   t3="New every day", pill3="5 walls a day, 16 characters", p3="The Daily Challenge is the same for everyone. Beat your best score of the day and send it to your friends.",
-  p4="And there is a whole crew to play with.", crew="The 16 characters",
+  play3="Play today's in your browser", p4="And there is a whole crew to play with.", crew="The 16 characters",
   fair=["ads", "in-app purchases", "accounts", "tracking"], fairp="Rumms is free and works offline.",
   t6="Good to know", faq=[
     ("What kind of game is Rumms?", "A slide puzzle. You drag Klecks across the wall of a building, he slides until something stops him and paints the wall. Every full floor comes crashing down. Clear all four sides and the building collapses."),
@@ -31,7 +31,7 @@ DE = dict(lang="de", file="de.html", title="Rumms: Schiebepuzzle fürs iPhone, o
   won="Haus ist weg!", wontext="In der App warten immer neue Wände, die sich deinem Können anpassen.", replay="Nochmal spielen", stuck="Sackgasse!", stucktext="Hier gibt es nichts Neues mehr zu streichen.", retry="Nochmal",
   t2="Alle 4 Seiten weg", p2="Ist eine Wand abgerissen, dreht sich das Haus zur nächsten. Nach der letzten stürzt alles ein. Die Wände werden schwerer, je besser du wirst.",
   t3="Täglich neu", pill3="5 Wände am Tag, 16 Figuren", p3="Die Daily Challenge ist für alle gleich. Überbiete deinen Bestwert des Tages und schick ihn deinen Freunden.",
-  p4="Und zum Spielen gibt es eine ganze Truppe.", crew="Die 16 Figuren",
+  play3="Heute im Browser spielen", p4="Und zum Spielen gibt es eine ganze Truppe.", crew="Die 16 Figuren",
   fair=["Werbung", "In-App-Käufe", "Konten", "Tracking"], fairp="Rumms ist kostenlos und läuft offline.",
   t6="Gut zu wissen", faq=[
     ("Was für ein Spiel ist Rumms?", "Ein Schiebepuzzle. Du ziehst Klecks über die Wand eines Hauses, er rutscht, bis ihn etwas stoppt, und streicht dabei die Wand. Jede volle Etage kracht herunter. Sind alle vier Seiten weg, stürzt das Haus ein."),
@@ -112,7 +112,7 @@ def page(t):
 </div></div></header>
 <main>
 <section class="teal split band"><div><h2>{t["t2"]}</h2><p>{t["p2"]}</p></div><div class="phone live" id="schau" data-state="play" data-text="{e(json.dumps(t["game"], ensure_ascii=False))}" aria-hidden="true"><canvas></canvas><div class="tiles"><i></i><i></i><i></i><i></i></div></div></section>
-<section class="night split band"><div><h2>{t["t3"]}</h2><span class="pill">{t["pill3"]}</span><p>{t["p3"]} {t["p4"]}</p>{crew}</div><div class="phone"><img src="bilder/{t["lang"]}-daily.jpg" alt="" width="552" height="1200" loading="lazy"></div></section>
+<section class="night split band"><div><h2>{t["t3"]}</h2><span class="pill">{t["pill3"]}</span><p>{t["p3"]} {t["p4"]}</p><a class="btn" href="daily-challenge">{t["play3"]}</a>{crew}</div><div class="phone"><img src="bilder/{t["lang"]}-daily.jpg" alt="" width="552" height="1200" loading="lazy"></div></section>
 <section class="fair band"><div class="zero">0</div><div><ul>{"".join(f"<li>{x}</li>" for x in t["fair"])}</ul><p>{t["fairp"]}</p></div></section>
 <section class="faq band"><h2>{t["t6"]}</h2>{faq}</section>
 <section class="last brick band"><h2>{t["t5"]}</h2><a class="btn" href="{e(store("web-" + t["lang"]))}">{t["get"]}</a><span class="pill">{t["need"]}</span></section>
@@ -124,5 +124,5 @@ def page(t):
 for t in (EN, DE): (ROOT / (t["file"] or "index.html")).write_text(page(t))
 SUB = [("support.html", "hilfe.html"), ("privacy.html", "datenschutz.html"), ("imprint.html", "impressum.html")]
 def url(a, en, de): return f'<url><loc>{BASE}{a}</loc><xhtml:link rel="alternate" hreflang="en" href="{BASE}{en}"/><xhtml:link rel="alternate" hreflang="de" href="{BASE}{de}"/></url>'
-(ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(url(x, *p) for p in [("", "de.html")] + SUB for x in p) + "\n</urlset>\n")
+(ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(url(x, *p) for p in [("", "de.html")] + SUB for x in p) + f"\n<url><loc>{BASE}daily-challenge</loc></url>\n</urlset>\n")
 (ROOT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {BASE}sitemap.xml\n")
