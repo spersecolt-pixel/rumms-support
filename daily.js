@@ -36,6 +36,14 @@ const Points = {
 const ALIVE = 0, DOOMED = 1, HOPELESS = 2, TRAPPED = 3, FROZEN = 4;
 const step = (s, d) => { const t = clone(s), path = slide(t, d); let waves = 0; if (path.length) while (t.rows.length && collapse(t)) waves++; return { t, path, waves }; };
 const plight = s => !s.rows.length ? ALIVE : [0, 1, 2, 3].every(d => !slide(clone(s), d).length) ? FROZEN : trapped(s) ? TRAPPED : ALIVE;
+function stops(s) {   // Haltepunkte, die ohne neues Streichen erreichbar sind
+  const q = [s], seen = new Set([s.y * 8 + s.x]);
+  for (let i = 0; i < q.length; i++) for (let d = 0; d < 4; d++) {
+    const { t, path } = step(q[i], d), k = t.y * 8 + t.x;
+    if (path.length && !path.some(p => p.fresh) && !seen.has(k)) { seen.add(k); q.push(t); }
+  }
+  return seen.size;
+}
 // Rechnet in kleinen Häppchen, damit das Bild nicht ruckelt.
 let sliceEnd = 0;
 const breathe = () => performance.now() > sliceEnd ? new Promise(r => setTimeout(() => { sliceEnd = performance.now() + 10; r(); })) : null;
@@ -66,15 +74,24 @@ async function canDrop(start) {
 }
 async function fateOf(s) { return await deadEnd(s) ? Math.max(plight(s), await canDrop(s) ? DOOMED : HOPELESS) : ALIVE; }
 
-// Schluss, sobald die Wand sicher verloren ist. Nie, solange sie noch zu schaffen ist.
-// Schneller als in der App (Wunsch von Nils, 30.12.2026): Fällt keine Etage mehr, sofort. Könnte noch eine fallen, spätestens nach dem nächsten Zug.
+// Genau die Regel der App (Insight in Core.swift, Wunsch von Nils, 30.12.2026, 22:36). Nur gemeinsam ändern.
+// Schluss erst, wenn die Wand sicher verloren ist und man es merken kann. Nie, solange sie noch zu schaffen ist.
 class Insight {
-  constructor() { this.fate = ALIVE; this.extra = 0; }
-  get over() { return this.fate >= HOPELESS || this.fate === DOOMED && this.extra > 0; }
-  // Nach jedem Zug und jedem Stupser gegen eine Wand
-  moved(s) { if (this.fate > ALIVE) this.extra++; this.fate = Math.max(this.fate, plight(s)); }
-  // Das genaue Urteil kommt einen Moment später. `later`: Züge, die seit der Frage schon dazukamen
-  learned(f, later) { if (this.fate === ALIVE && f > ALIVE) this.extra = later; this.fate = Math.max(this.fate, f); }
+  constructor() { this.fate = ALIVE; this.vain = this.epoch = this.since = this.spent = 0; this.plain = false; }
+  get tries() { return this.fate === ALIVE ? 0 : this.vain - this.since; }
+  get over() { return [false, this.tries >= 4, this.tries >= 2 || this.spent >= 5, this.tries >= (this.plain ? 1 : 2) || this.spent >= 5, true][this.fate]; }
+  get pause() { return [null, null, 3, this.plain ? 1.2 : 2, 0][this.fate]; }
+  moved(s, fresh) {
+    if (fresh) { this.vain = this.since = 0; this.epoch++; } else this.vain++;
+    if (this.fate >= HOPELESS) this.spent++;
+    this.settle(plight(s), this.vain, s);
+  }
+  learned(f, vain, epoch) { this.settle(f, epoch === this.epoch ? vain : 0); }
+  settle(f, v, s) {
+    if (this.fate === ALIVE && f > ALIVE) this.since = v;
+    this.fate = Math.max(this.fate, f);
+    if (s && this.fate === TRAPPED) this.plain = stops(s) <= 2;
+  }
 }
 
 // Bestwert des Tages, nur in diesem Browser. Ohne Speicher (privates Fenster) geht es trotzdem.
@@ -103,7 +120,7 @@ class Daily extends Game {
 
   load(at, entry) {
     if (entry !== 'again') { this.fails = this.restarts = 0; this.base = this.score; }
-    this.score = this.base; this.insight = new Insight(); this.ending = false;
+    this.score = this.base; this.insight = new Insight(); this.ending = false; this.$('.again').classList.remove('nudge');
     super.load(at, entry); this.hud(); if (!this.practice) this.think();
   }
   restart() { if (this.root.dataset.state !== 'stuck') { this.restarts++; this.boost = Points.slip(this.boost); } this.load(this.at, 'again'); }
@@ -133,19 +150,21 @@ class Daily extends Game {
   }
 
   // Sackgasse
-  bumped() { if (this.practice || this.insight.fate === ALIVE) return; this.insight.moved(this.s); this.check(); }
-  moved() {
+  bumped() { if (this.practice || this.insight.fate === ALIVE) return; this.insight.moved(this.s, false); if (!this.check()) this.think(); }
+  moved(fresh) {
     if (this.practice) { if (!solve(this.s)) { const run = this.run; this.ending = true; this.wait(0.6).then(() => { if (run === this.run) this.load(this.at, 'again'); }); } return false; }
-    this.insight.moved(this.s); this.hud(); if (!this.check()) this.think();
+    this.insight.moved(this.s, fresh); if (fresh) this.$('.again').classList.remove('nudge');
+    this.hud(); if (!this.check()) this.think();
     return false;
   }
   check() { if (this.insight.over && !this.ending) this.giveUp(); return this.ending; }
   async think() {
-    const run = this.run, at = this.moves, live = () => run === this.run && !this.ending && !this.done;
-    const fate = await fateOf(clone(this.s)); if (!live()) return;
+    const run = this.run, s = clone(this.s), { vain, epoch } = this.insight, nr = this.asked = (this.asked || 0) + 1, t0 = performance.now(), live = () => run === this.run && !this.ending && !this.done;
+    const fate = await fateOf(s); if (!live()) return;
     // Das Urteil gilt auch, wenn inzwischen weitergezogen wurde: Verloren bleibt verloren
-    this.insight.learned(fate, this.moves - at); if (this.check() || fate === ALIVE) return;
-    setTimeout(() => { if (live()) this.giveUp(); }, 1500);   // Wer innehält, hat es gesehen
+    this.insight.learned(fate, vain, epoch); if (this.check() || nr !== this.asked || fate === ALIVE) return;
+    const p = this.insight.pause;
+    setTimeout(() => { if (!live() || nr !== this.asked || this.busy || guide.open) return; if (p === null) this.$('.again').classList.add('nudge'); else this.giveUp(); }, p === null ? 4000 : Math.max(0, p * 1000 - (performance.now() - t0)));
   }
   async giveUp() {
     this.ending = true; this.queue = -1; const run = this.run, h = this.hero;
@@ -196,7 +215,7 @@ function explain(then) {
   after = then || null; guide.querySelector('.ok').textContent = then ? tr('Let’s go', 'Los geht’s') : tr('Got it', 'Alles klar');
   if (!guide.open) guide.showModal(); guide.scrollTop = 0;
 }
-guide.addEventListener('close', () => { const then = after; after = null; if (then) { then(); daily.canvas.focus({ preventScroll: true }); } });
+guide.addEventListener('close', () => { const then = after; after = null; if (then) { then(); daily.canvas.focus({ preventScroll: true }); } else if (daily.root.dataset.mode === 'daily' && daily.root.dataset.state === 'play' && !daily.practice) daily.think(); });   // Die Bedenkzeit läuft erst nach dem Lesen weiter
 guide.addEventListener('click', e => { if (e.target === guide || e.target.closest('.ok')) guide.close(); });
 for (const b of root.querySelectorAll('.tips, .rate')) b.addEventListener('click', () => explain());   // auch über die Sterne im Spiel
 
