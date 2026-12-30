@@ -192,7 +192,7 @@ const SHOW = ['x#x./xx#./#xx./x#x./o...', '.xx#/.#xx/.x#x/.xx#/...o', '#xx./x#x.
 
 class Game {
   constructor(root, show, walls) {
-    this.show = show; this.walls = walls || (show ? SHOW : WALLS); this.headroom = 150;
+    this.show = show; this.walls = walls || (show ? SHOW : WALLS); this.headroom = 150; this.street = 46;
     this.root = root; this.text = JSON.parse(root.dataset.text); this.canvas = root.querySelector('canvas'); this.c = this.canvas.getContext('2d');
     this.calm = matchMedia('(prefers-reduced-motion: reduce)');
     this.steer = new Steering(); this.anims = []; this.bits = []; this.calls = []; this.round = 0; this.clock = 0; this.run = 0; this.shake = 0;
@@ -341,7 +341,7 @@ class Game {
   tex(w, h, fn) { const n = document.createElement('canvas'); n.width = Math.max(1, Math.ceil(w * this.k)); n.height = Math.max(1, Math.ceil(h * this.k)); const c = n.getContext('2d'); c.scale(this.k, this.k); fn(c); return n; }
   paintTextures() {
     if (!this.W || !this.s) return;
-    const { W, H, look } = this; this.ground = Math.max(46, H * 0.09);
+    const { W, H, look } = this; this.ground = this.street < 46 ? this.street : Math.max(46, H * 0.09);
     // Alle vier Wände gleich groß, damit das Haus beim Drehen nicht wächst. Sind die Wände verschieden breit, bekommt jede ihre eigene Größe.
     const n = this.s.W, even = this.walls.every(l => l.split('/')[0].length === n), tall = even ? Math.max(...this.walls.map(l => l.split('/').length)) : this.floors;
     const cell = this.cell = Math.min((W - 44) / n, (H - this.ground - this.headroom) / (tall + 0.75), 84), w = cell * n;
