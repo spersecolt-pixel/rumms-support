@@ -198,7 +198,7 @@ function explain(then) {
 }
 guide.addEventListener('close', () => { const then = after; after = null; if (then) { then(); daily.canvas.focus({ preventScroll: true }); } });
 guide.addEventListener('click', e => { if (e.target === guide || e.target.closest('.ok')) guide.close(); });
-$('.tips').addEventListener('click', () => explain());
+for (const b of root.querySelectorAll('.tips, .rate')) b.addEventListener('click', () => explain());   // auch über die Sterne im Spiel
 
 // Das geteilte Bild, 1080 × 1350, wie in der App (Share.swift). Gezeichnet, sobald die Punkte feststehen: Das Teilen-Menü darf auf nichts warten.
 const logo = new Image(); logo.src = document.querySelector('nav img').src;
